@@ -12,9 +12,9 @@ library(furrr)
 
 
 # ---- choose here ----------------------------------------------------------------------------------------------------
-n_sims          <- 20
+n_sims          <- 80
 n_workers       <- 16
-first_seed      <- 1                                 # studies use seeds first_seed, ..., first_seed + n_sims - 1
+first_seed      <- 20                                 # studies use seeds first_seed, ..., first_seed + n_sims - 1
 iter_warmup     <- 1000
 iter_sampling   <- 1000
 adapt_delta     <- 0.95
@@ -147,3 +147,7 @@ subjects %>%
   group_by(parameter) %>%
   summarise(coverage = mean(covered), cor = cor(true, mean), .groups = "drop") %>%
   print(n = Inf)
+
+
+population %>% ggplot(aes(x = mean, y = true))+geom_point()+facet_wrap(~variable, scales = "free")
+subjects %>% ggplot(aes(x = mean, y = true))+geom_point()+facet_wrap(~parameter, scales = "free")

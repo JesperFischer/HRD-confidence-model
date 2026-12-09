@@ -33,10 +33,10 @@ priors <- list(
   c            = prior(-10, 3, 7, 1),          # bias (> 0: the second must be faster to be called faster)
   sigma_log    = prior(log(8), 0.2, 0.5, 0.2),    # sensory noise of one tone (log units); probit SD of dT = sqrt(2) sigma
   lapse_logit  = prior(-4, 0.25, 1, 0.5),
-  sigmam_log   = prior(log(16), 0.2, 0.5, 0.5),     # confidence readout noise (log stimulus units)
+  sigmam_log   = prior(log(16), 0.2, 0.5, 0.2),     # confidence readout noise (log stimulus units)
 
   confprec_log = prior(2, 0.25, 0.5, 0.5),          # rating precision (log), half scale (as rung 2a)
-  metab_log    = prior(log(5), 0.2, 0.5, 0.5)     # meta bias (log stimulus units)
+  metab_log    = prior(log(5), 0.2, 0.5, 0.2)     # meta bias (log stimulus units)
 )
 
 # rating cutpoints: induced Dirichlet on the shares of ratings 0 / (0, 1) / 1 at an expected rating of 0.5
@@ -51,7 +51,7 @@ cutpoint_alpha_fit <- c(1.21, 21.83, 1.21)           # half scale, fit: the same
 # stand-in for the experiment's QUEST+, which places the stimuli around threshold and slope), then moved to the nearest
 # value of stim_grid (draws beyond its ends go to the end values)
 design <- list(
-  n_subj     = 5,
+  n_subj     = 30,
   n_trials   = 60,
   stim_width = 1,                                   # SD of the stimuli, in units of the subject's psychometric SD
   stim_grid  = seq(-50.5, 50.5, by = 1)               # the possible differences (second - first)
