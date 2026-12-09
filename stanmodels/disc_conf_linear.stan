@@ -1,19 +1,3 @@
-// Hierarchical discrimination with confidence, linear transducer, constant noise (2026-12-08, Jesper). The simplest
-// version of the ladder's rung 2 (Thermo-action Hierarchical/ladder/rung2/stanmodels/rung2_ab_c.stan): no detection, no
-// decision noise, one bias per subject, half-scale ratings. Model and priors: ../settings.R; simulator: ../simulate.R.
-// 2026-12-08 (Jesper): meta bias added, half scale (was full scale, no meta bias).
-// In stimulus units, tone speed (with a linear mean the internal unit is a stimulus unit, any slope is absorbed into
-// sigma):
-//   choice:      P(second faster) = lapse / 2 + (1 - lapse) * Phi((dT - c) / (sqrt(2) * sigma))
-//   confidence:  the readout = the sensory difference + N(0, sigma_m^2); conf = P(readout on the chosen side | choice),
-//                with the readout's criterion moved towards the unchosen side by the meta bias metab (> 0: more
-//                confident than the readout warrants; positive only, so that conf >= 0.5 on the half scale)
-//   half scale:  expected rating = P(no lapse | choice) * (2 conf - 1)   (0 guess, 1 sure; a lapse is a guess, 0)
-//   ratings:     ordered beta around the expected rating (precision confprec, cutpoints cut_lo < cut_hi), induced
-//                Dirichlet prior on the cutpoints
-// Six subject parameters, non-centred, independent (no correlation matrix): c, log sigma, logit lapse, log sigma_m,
-// log precision, log meta bias. Their priors come in as data (prior_subject), the same as the simulation's.
-
 functions {
 
   // Prior on the cutpoints through the probabilities of 0, (0, 1) and 1 they imply (as in the single-subject models)

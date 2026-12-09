@@ -1,6 +1,7 @@
 # Parameter recovery: n_sims simulated studies (simulate.R), each fitted with stanmodels/disc_conf_linear.stan, run
 # over n_workers R sessions in parallel. Per study it keeps the diagnostics and the true vs estimated values at the group
-# and the subject level, not the fit (cmdstan's CSVs are deleted). Each study is saved on its own as it finishes
+# and the subject level, not the fit.
+# Each study is saved on its own as it finishes
 # (results/recovery/sim_<seed>.rds), so a rerun skips the done ones; at the end the three tables are combined:
 #   results/recovery/diagnostics.csv   one row per study: divergences, treedepth hits, E-BFMI, worst Rhat / ESS, time
 #   results/recovery/population.csv    one row per study x group parameter (mu_ / sd_): true, mean, median, 5 %, 95 %
@@ -30,13 +31,13 @@ dir.create(results_dir, showWarnings = FALSE, recursive = TRUE)
 invisible(cmdstanr::cmdstan_model(file.path(root, "stanmodels", "disc_conf_linear.stan")))
 
 
-# ---- one study ------------------------------------------------------------------------------------------------------
+# one study
 run_one <- function(seed) {
   out_file <- file.path(results_dir, sprintf("sim_%04d.rds", seed))
   if (file.exists(out_file)) return(out_file)
 
   setwd(root)                                        # here::here() in the worker finds the project from here
-  suppressMessages(source(file.path(root, "simulate.R")))
+  suppressMessages(source(file.path(root, "Simulations", "simulate.R")))
   library(cmdstanr)
 
   set.seed(seed)
@@ -114,14 +115,14 @@ run_one <- function(seed) {
 }
 
 
-# ---- run ------------------------------------------------------------------------------------------------------------
+#  run 
 seeds <- first_seed + seq_len(n_sims) - 1
 plan(multisession, workers = n_workers / 4)
 files <- future_map_chr(seeds, run_one, .options = furrr_options(seed = TRUE))
 plan(sequential)
 
 
-# ---- combine --------------------------------------------------------------------------------------------------------
+# combine (post fitting)
 results <- map(files, readRDS)
 diagnostics <- map_dfr(results, "diagnostics")
 population  <- map_dfr(results, "population") %>%

@@ -1,12 +1,9 @@
 # One simulated study (simulate.R): each subject's true curves with their simulated trials, one panel per subject (the
 # curves as check_priors.R). Each panel's x-axis spans that subject's stimuli (and threshold c), the y-axis is shared.
 #   plots <- plot_study(simulate_study())     plots[[1]]: P(second faster), plots[[2]]: confidence
-# With save = TRUE also figures/study_psychometric.png and figures/study_confidence.png.
-
-source(here::here("simulate.R"))
 
 
-plot_study <- function(study, seed = 1, save = FALSE) {
+plot_study <- function(study, seed = 1) {
   n_subj   <- nrow(study$subjects)
   n_trials <- max(study$trials$trial)
 
@@ -43,7 +40,7 @@ plot_study <- function(study, seed = 1, save = FALSE) {
                       n_subj, n_trials)
 
 
-  # ---- P(second faster) ---------------------------------------------------------------------------------------------
+  #  P(second faster) 
   # points: the responses (0 / 1, jittered a little vertically); dashed: the threshold c
   p <- ggplot(curves %>% filter(chosen == 1), aes(diff, p_second)) +
     geom_vline(data = study$subjects, aes(xintercept = c), linetype = "dashed", colour = "grey60") +
@@ -56,7 +53,7 @@ plot_study <- function(study, seed = 1, save = FALSE) {
     theme_bw(base_size = 10)
 
 
-  # ---- confidence ---------------------------------------------------------------------------------------------------
+  # confidence
   # lines: the expected rating given the choice (half scale: 0 guess, 1 sure); points: the simulated ratings
   p1 <- ggplot(curves, aes(diff, confidence, colour = choice)) +
     geom_vline(data = study$subjects, aes(xintercept = c), linetype = "dashed", colour = "grey60") +
@@ -67,9 +64,5 @@ plot_study <- function(study, seed = 1, save = FALSE) {
          title = "Simulated study: confidence given the choice", subtitle = subtitle) +
     theme_bw(base_size = 10)
 
-  if (save) {
-    ggsave(here::here("figures", "study_psychometric.png"), p, width = 9, height = 5.5, dpi = 150, bg = "white")
-    ggsave(here::here("figures", "study_confidence.png"), p1, width = 9, height = 5.5, dpi = 150, bg = "white")
-  }
   list(p, p1)
 }

@@ -1,21 +1,19 @@
 # Prior check: what the priors of settings.R imply for P(second faster) and confidence. Every run draws one population
 # from the hierarchical priors (population mean ~ N(mean, mean_sd), SD ~ |N(sd, sd_sd)|) and n_subj subjects from it,
-# thin lines: each subject, bold: their median (as
-# ../check_priors/discrimination.R). Two figures in figures/: psychometric.png, confidence.png.
+# thin lines: each subject, bold: their median 
 
-source(here::here("simulate.R"))
+source(here::here("Simulations", "simulate.R"))
 
 
-# ---- choose here ----------------------------------------------------------------------------------------------------
 # The priors in settings.R; overwrite any of them, e.g.
 #   priors$sigmam_log <- prior(log(0.5), 0.3, 0.4, 0.2)
+
 n_subj <- 100
 diffs  <- seq(-50, 50, by = 0.5)                     # second - first (tone speed)
-# ---------------------------------------------------------------------------------------------------------------------
-
 
 population <- draw_population(n_subj)
 print(population$population)
+
 
 curves <- population$subjects %>%
   expand_grid(diff = diffs, chosen = c(0, 1)) %>%
@@ -36,10 +34,6 @@ ggplot(psychometric, aes(diff, p_second)) +
        subtitle = subtitle) +
   theme_bw(base_size = 10)
 
-ggsave(here::here("figures", "psychometric.png"), width = 7.5, height = 4.5, dpi = 150,
-       bg = "white")
-
-
 # ---- confidence -----------------------------------------------------------------------------------------------------
 # expected rating given the choice (half scale: 0 guess, 1 sure); the rating noise (ordered beta) is not shown
 ggplot(curves, aes(diff, confidence, colour = choice)) +
@@ -50,5 +44,3 @@ ggplot(curves, aes(diff, confidence, colour = choice)) +
        title = "Discrimination: confidence given the choice", subtitle = subtitle) +
   theme_bw(base_size = 10)
 
-ggsave(here::here("figures", "confidence.png"), width = 7, height = 4.5, dpi = 150,
-       bg = "white")

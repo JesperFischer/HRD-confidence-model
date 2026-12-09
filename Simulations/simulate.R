@@ -5,10 +5,8 @@
 # The confidence and rating helpers are copies of the simulations' utility.R (confidence_chosen() without sigma_c;
 # expected_confidence() on the half scale), so the folder runs on its own.
 
-source(here::here("settings.R"))
 
-
-# ---- population and subjects ----------------------------------------------------------------------------------------
+# draw population and subjects
 
 draw_population <- function(n_subj = design$n_subj) {
   population <- imap_dfr(priors, function(p, name)
@@ -26,7 +24,7 @@ draw_population <- function(n_subj = design$n_subj) {
 }
 
 
-# ---- choice and confidence ------------------------------------------------------------------------------------------
+# choice and confidence
 
 # P(readout on the chosen side | choice): the choice reads the difference d ~ N(m, sds^2) (relative to the bias), the
 # readout d + N(0, sigma_m^2); the two share d. metab (> 0) moves the readout's criterion towards the unchosen side.
@@ -61,8 +59,6 @@ expected_choice_confidence <- function(dT, chosen, c, sigma_log, lapse_logit, si
 }
 
 
-# ---- ratings --------------------------------------------------------------------------------------------------------
-
 # Ordered beta ratings (as ordered_beta_lpdf() in the Stan model), vectorised
 rordbeta <- function(mu, phi, c0, c1) {
   eta  <- qlogis(mu)
@@ -83,7 +79,7 @@ induced_dirichlet_rng <- function(n, alpha, phi = 0) {
 }
 
 
-# ---- a study --------------------------------------------------------------------------------------------------------
+# simulate study 
 
 # The nearest value of grid for each x (beyond the ends: the end values)
 nearest <- function(x, grid) grid[apply(abs(outer(x, grid, "-")), 1, which.min)]

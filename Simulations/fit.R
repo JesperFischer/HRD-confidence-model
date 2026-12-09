@@ -1,7 +1,7 @@
 # Simulate one study (simulate.R) and fit it with stanmodels/disc_conf_linear.stan:
 
-source(here::here("simulate.R"))
-source(here::here("plot_study.R"))
+source(here::here("Simulations", "simulate.R"))
+source(here::here("Simulations", "plot_study.R"))
 library(cmdstanr)
 library(posterior)
 
@@ -49,7 +49,7 @@ saveRDS(study, file.path(results_dir, sprintf("study_seed%d.rds", seed)))
 fit$diagnostic_summary()
 
 
-# ---- population: estimates vs the truth -----------------------------------------------------------------------------
+# population estimates 
 population_estimates <- fit$summary(c(paste0("mu_", parameter_names), paste0("sd_", parameter_names)),
                                     "mean", ~ quantile(.x, c(0.05, 0.95)), "rhat", "ess_bulk", "ess_tail") %>%
   mutate(parameter = str_remove(variable, "^(mu|sd)_"),
@@ -59,7 +59,7 @@ population_estimates <- fit$summary(c(paste0("mu_", parameter_names), paste0("sd
 print(population_estimates, width = Inf)
 
 
-# ---- subjects: estimates vs the truth -------------------------------------------------------------------------------
+# subjects estimates
 subject_estimates <- fit$summary(c("c", "sigma", "lapse", "sigma_m", "confprec", "metab"), "mean",
                                  ~ quantile(.x, c(0.05, 0.95))) %>%
   separate_wider_regex(variable, c(parameter = "[a-z_]+", "\\[", subj = "\\d+", "\\]")) %>%
