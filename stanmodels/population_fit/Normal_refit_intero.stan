@@ -53,4 +53,15 @@ generated quantities {
   real mu_lapse_logit = gm[3];
   real sd_lapse_logit = tau_u[3];
   real cor_c_sigma_log = L_u[2, 1];        // 2 x 2 Cholesky factor of a correlation matrix: [1, 0; r, sqrt(1 - r^2)]
+
+  // pointwise log likelihood of the choice, trial by trial (as the model block)
+  vector[T] loglik;
+  {
+    vector[S] lapse = inv_logit(lapse_logit);
+    for (t in 1:T) {
+      int s = S_id[t];
+      loglik[t] = bernoulli_lpmf(Y[t] | 0.5 * lapse[s] + (1 - lapse[s]) * (0.5 + 0.5 * erf((X[t] - param[s][1])
+                                                                                            / (2 * exp(param[s][2])))));
+    }
+  }
 }

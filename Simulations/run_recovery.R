@@ -56,7 +56,8 @@ run_one <- function(seed) {
                     prior_cutpoints = cutpoint_alpha_fit)
   inits <- function() list(gm     = map_dbl(priors[parameter_names], "mean") + rnorm(P, 0, 0.1),
                            tau_u  = map_dbl(priors[parameter_names], "sd"),
-                           z_expo = matrix(rnorm(P * n_subj, 0, 0.3), P, n_subj),
+                           c      = priors$c[["mean"]] + priors$c[["sd"]] * rnorm(n_subj, 0, 0.3),
+                           z_expo = matrix(rnorm((P - 1) * n_subj, 0, 0.3), P - 1, n_subj),
                            cut_hi = rep(3, n_subj),
                            cut_lo = rep(-3, n_subj))
 

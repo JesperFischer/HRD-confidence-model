@@ -104,8 +104,9 @@ parameters {
   vector[P] gm;
   // Between participant scales
   vector<lower = 0>[P] tau_u;
-  // subject level, non-centred (standard normal), independent
-  matrix[P, S] z_expo;
+  // subject level, independent: the bias centred, the other P - 1 non-centred (standard normal)
+  vector[S] c;
+  matrix[P - 1, S] z_expo;
 
   // rating cutpoints per subject: the upper one free, the lower one below it (as rung 2)
   vector[S] cut_hi;
@@ -113,9 +114,8 @@ parameters {
 }
 
 transformed parameters {
-  matrix[S, P] param = rep_matrix(gm', S) + (diag_pre_multiply(tau_u, z_expo))';
+  matrix[S, P] param = append_col(c, rep_matrix(gm[2:P]', S) + (diag_pre_multiply(tau_u[2:P], z_expo))');
 
-  vector[S] c        = param[, 1];                     // bias
   vector[S] sigma    = exp(param[, 2]);                // sensory noise of one stimulus
   vector[S] lapse    = inv_logit(param[, 3]);
   vector[S] sigma_m  = exp(param[, 4]);                // confidence readout noise
@@ -129,6 +129,7 @@ model {
   tau_u ~ normal(prior_subject[, 3], prior_subject[, 4]);
 
   // subject level
+  c ~ normal(gm[1], tau_u[1]);
   to_vector(z_expo) ~ std_normal();
 
   // cutpoints
@@ -168,4 +169,19 @@ generated quantities {
 
   real mu_metab_log = gm[6];
   real sd_metab_log = tau_u[6];
+
+  // pointwise log likelihoods, trial by trial (as the model block): the choice, the rating given the choice, their sum
+  vector[N] loglik_bin;
+  vector[N] loglik_conf;
+  vector[N] loglik;
+  for (n in 1:N) {
+    int s = subj[n];
+    real mus = delta[n] - c[s];
+    real sds = sqrt(2) * sigma[s];
+    real cp = Phi(mus / sds);
+    real eta = logit(expected_confidence(y[n], mus, sds, cp, sigma_m[s], metab[s], lapse[s]));
+    loglik_bin[n]  = bernoulli_lpmf(y[n] | lapse[s] / 2 + (1 - lapse[s]) * cp);
+    loglik_conf[n] = ordered_beta_lpdf(conf[n] | eta, confprec[s], cut_lo[s], cut_hi[s]);
+  }
+  loglik = loglik_bin + loglik_conf;
 }

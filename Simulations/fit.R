@@ -29,7 +29,8 @@ stan_data <- list(S               = n_subj,
 P     <- length(parameter_names)
 inits <- function() list(gm     = map_dbl(priors[parameter_names], "mean") + rnorm(P, 0, 0.1),
                          tau_u  = map_dbl(priors[parameter_names], "sd"),
-                         z_expo = matrix(rnorm(P * n_subj, 0, 0.3), P, n_subj),
+                         c      = priors$c[["mean"]] + priors$c[["sd"]] * rnorm(n_subj, 0, 0.3),
+                         z_expo = matrix(rnorm((P - 1) * n_subj, 0, 0.3), P - 1, n_subj),
                          cut_hi = rep(3, n_subj),          # half scale: shares 5 / 90 / 5 % at a rating of 0.5
                          cut_lo = rep(-3, n_subj))
 

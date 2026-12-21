@@ -41,7 +41,7 @@ hrd_data <- prep_data(read.csv(here::here("data", "hierarchical-interoception", 
 if (!is.na(n_subj)) hrd_data <- hrd_data %>% filter(s <= n_subj)
 
 intero <- hrd_data %>%
-  filter(Modality == "Intero") %>%
+  filter(Modality == "Intero", !is.na(confidence)) %>%       # rated trials only: both models fit the same trials
   mutate(subj = as.integer(factor(participant_id)))           # 1..S within the interoceptive data
 tag <- sprintf("intero_ses%d_%dsubj", ses, n_distinct(intero$subj))
 saveRDS(intero, file.path(results_dir, paste0("data_", tag, ".rds")))
@@ -99,7 +99,9 @@ metacog_data <- list(S               = n_meta_subj,
 P <- length(parameter_names)
 metacog_inits <- function() list(gm     = map_dbl(priors_population, "mean") + rnorm(P, 0, 0.1),
                                  tau_u  = map_dbl(priors_population, "sd_sd") / 2,
-                                 z_expo = matrix(rnorm(P * n_meta_subj, 0, 0.3), P, n_meta_subj),
+                                 c      = priors_population$c[["mean"]] +
+                                          priors_population$c[["sd_sd"]] / 2 * rnorm(n_meta_subj, 0, 0.3),
+                                 z_expo = matrix(rnorm((P - 1) * n_meta_subj, 0, 0.3), P - 1, n_meta_subj),
                                  cut_hi = rep(3, n_meta_subj),
                                  cut_lo = rep(-3, n_meta_subj))
 
