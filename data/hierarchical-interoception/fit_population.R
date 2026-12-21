@@ -72,8 +72,7 @@ probit_fit <- probit_model$sample(data = probit_data,
 probit_fit$save_object(file.path(results_dir, paste0("fit_probit_", tag, ".rds")))
 
 probit_fit$diagnostic_summary()
-print(probit_fit$summary(c("mu_c", "mu_sigma_log", "mu_lapse_logit", "sd_c", "sd_sigma_log", "sd_lapse_logit",
-                           "cor_c_sigma_log"),
+print(probit_fit$summary(c("mu_c", "mu_sigma_log", "mu_lapse_logit", "sd_c", "sd_sigma_log", "sd_lapse_logit"),
                          "mean", ~ quantile(.x, c(0.025, 0.975)), "rhat", "ess_bulk", "ess_tail"), width = Inf)
 
 
