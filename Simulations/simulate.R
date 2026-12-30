@@ -1,12 +1,13 @@
 # Simulated studies for the linear discrimination + confidence model (model and priors: settings.R).
 #   draw_population(n_subj)            one population from the priors and n_subj subjects from it
 #   expected_choice_confidence(...)    P(second faster) and the expected confidence for given dT, subject and choice
-#   simulate_study(n_subj, n_trials)   a population and every subject's trials (choice, confidence, rating)
+#   simulate_study(n_subj, n_trials)   a population and every subject's trials (Psi stimulus, choice, confidence, rating)
 # The confidence and rating helpers are copies of the simulations' utility.R (confidence_chosen() without sigma_c;
 # expected_confidence() on the half scale), so the folder runs on its own.
 
 library(tidyverse)
 source(here::here("Simulations", "settings.R"))
+source(here::here("Simulations", "psi.R"))
 
 
 # draw population and subjects
@@ -15,7 +16,8 @@ draw_population <- function(n_subj = design$n_subj) {
   population <- imap_dfr(priors, function(p, name)
     tibble(parameter = name,
            mean      = rnorm(1, p[["mean"]], p[["mean_sd"]]),
-           sd        = abs(rnorm(1, p[["sd"]], p[["sd_sd"]]))))
+           # normal truncated at 0, as tau_u in the Stan model
+           sd        = qnorm(runif(1, pnorm(0, p[["sd"]], p[["sd_sd"]]), 1), p[["sd"]], p[["sd_sd"]])))
   subjects <- population %>%
     mutate(value = map2(mean, sd, ~ rnorm(n_subj, .x, .y))) %>%
     select(parameter, value) %>%
@@ -62,11 +64,15 @@ expected_choice_confidence <- function(dT, chosen, c, sigma_log, lapse_logit, si
 }
 
 
+# The smallest and largest rating between 0 and 1 that reach Stan unchanged (its data file holds 15 digits); ratings beyond
+# them are set to them
+rating_limits <- c(1e-300, 1 - 1e-15)
+
 # Ordered beta ratings (as ordered_beta_lpdf() in the Stan model), vectorised
 rordbeta <- function(mu, phi, c0, c1) {
   eta  <- qlogis(mu)
   u    <- runif(length(mu))
-  beta <- pmin(pmax(rbeta(length(mu), mu * phi, (1 - mu) * phi), .Machine$double.eps), 1 - .Machine$double.eps)
+  beta <- pmin(pmax(rbeta(length(mu), mu * phi, (1 - mu) * phi), rating_limits[1]), rating_limits[2])
   case_when(u < 1 - plogis(eta - c0) ~ 0,
             u > 1 - plogis(eta - c1) ~ 1,
             TRUE ~ beta)
@@ -84,18 +90,26 @@ induced_dirichlet_rng <- function(n, alpha, phi = 0) {
 
 # simulate study 
 
-# The nearest value of grid for each x (beyond the ends: the end values)
-nearest <- function(x, grid) grid[apply(abs(outer(x, grid, "-")), 1, which.min)]
+# Every subject's choices: on each trial Psi picks the difference dT from the subject's earlier choices, the subject answers,
+# and the answer updates Psi
+simulate_choices <- function(subjects, n_trials) {
+  psi    <- psi_setup(psi_settings, nrow(subjects))
+  trials <- vector("list", n_trials)
+  for (i in seq_len(n_trials)) {
+    trials[[i]] <- subjects %>%
+      mutate(trial    = i,
+             delta    = psi_next(psi),
+             p_second = expected_choice_confidence(delta, 1, c, sigma_log, lapse_logit, sigmam_log, metab_log)$p_second,
+             y        = rbinom(n(), 1, p_second))
+    psi <- psi_update(psi, trials[[i]]$delta, trials[[i]]$y)
+  }
+  bind_rows(trials) %>% arrange(subj, trial)
+}
 
 simulate_study <- function(n_subj = design$n_subj, n_trials = design$n_trials) {
   population <- draw_population(n_subj)
-  trials <- population$subjects %>%
-    expand_grid(trial = seq_len(n_trials)) %>%
-    mutate(delta      = nearest(rnorm(n(), c, design$stim_width * sqrt(2) * exp(sigma_log)), design$stim_grid),
-           p_second   = expected_choice_confidence(delta, 1, c, sigma_log, lapse_logit, sigmam_log,
-                                                   metab_log)$p_second,
-           y          = rbinom(n(), 1, p_second),
-           confidence = expected_choice_confidence(delta, y, c, sigma_log, lapse_logit, sigmam_log,
+  trials <- simulate_choices(population$subjects, n_trials) %>%
+    mutate(confidence = expected_choice_confidence(delta, y, c, sigma_log, lapse_logit, sigmam_log,
                                                    metab_log)$confidence,
            rating     = rordbeta(confidence, exp(confprec_log), cut_lo, cut_hi)) %>%
     select(subj, trial, delta, y, confidence, rating)

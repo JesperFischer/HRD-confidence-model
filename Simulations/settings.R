@@ -19,9 +19,9 @@
 # Not in this model: decision noise sigma_c, a bias per reference (one c per subject).
 
 
-# Priors. Each subject-level parameter: population mean ~ N(mean, mean_sd), population SD ~ |N(sd, sd_sd)|, 
+# Priors. Each subject-level parameter: population mean ~ N(mean, mean_sd), population SD ~ N+(sd, sd_sd), 
 # subject value ~ N(population mean, population SD) (as settings.R of the simulations). The simulation and the fit use the same
-# priors, except the cutpoints (below).
+# priors.
 
 prior <- function(mean, mean_sd, sd, sd_sd) c(mean = mean, mean_sd = mean_sd, sd = sd, sd_sd = sd_sd)
 
@@ -37,18 +37,27 @@ priors <- list(
 )
 
 # rating cutpoints: induced Dirichlet on the shares of ratings 0 / (0, 1) / 1 at an expected rating of 0.5
-cutpoint_alpha_sim <- c(5, 90, 5)                    # half scale (as rung 2a)
-cutpoint_alpha_fit <- c(1.21, 21.83, 1.21)           # half scale, fit: the same mean shares, SD of the shares doubled
+cutpoint_alpha_sim <- c(1.21, 21.83, 1.21)           # half scale: mean shares 5 / 90 / 5 %
+cutpoint_alpha_fit <- cutpoint_alpha_sim
 
 
-# Design: every subject gets n_trials trials, each a difference in tone speed (second - first) drawn around that
-# subject's threshold: dT ~ N(c, (stim_width * sqrt(2) sigma)^2), i.e. stim_width psychometric SDs (1 / slope) wide (a
-# stand-in for the experiment's QUEST+, which places the stimuli around threshold and slope), then moved to the nearest
-# value of stim_grid (draws beyond its ends go to the end values)
+# Design: every subject gets n_trials trials, each a difference in tone speed (second - first) picked by Psi (psi.R) from
+# stim_grid: trial by trial, from that subject's earlier choices
 
 design <- list(
   n_subj     = 30,
   n_trials   = 60,
-  stim_width = 1,                                   # SD of the stimuli, in units of the subject's psychometric SD
   stim_grid  = seq(-50.5, 50.5, by = 1)               # the possible differences (second - first)
+)
+
+
+# Psi: the HRD task's settings (Cardioception, HRD/parameters.py, PsiHandler: intensRange / alphaRange -50.5 to 50.5 in
+# steps of 1, betaRange 0.1 to 25 in steps of 0.1, delta 0.02, no prior given = uniform over the grid).
+# alpha is the threshold c, beta the probit SD of dT, sqrt(2) sigma
+
+psi_settings <- list(
+  delta      = 0.02,                                  # lapse rate (half of it on each side)
+  stim_grid  = design$stim_grid,
+  alpha_grid = seq(-50.5, 50.5, by = 1),
+  beta_grid  = seq(0.1, 25, by = 0.1)
 )

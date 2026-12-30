@@ -1,5 +1,5 @@
 # Prior check: what the priors of settings.R imply for P(second faster) and confidence. Every run draws one population
-# from the hierarchical priors (population mean ~ N(mean, mean_sd), SD ~ |N(sd, sd_sd)|) and n_subj subjects from it,
+# from the hierarchical priors (population mean ~ N(mean, mean_sd), SD ~ N+(sd, sd_sd)) and n_subj subjects from it,
 # thin lines: each subject, bold: their median 
 
 source(here::here("Simulations", "simulate.R"))
