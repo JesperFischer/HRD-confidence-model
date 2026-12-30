@@ -25,14 +25,15 @@
 
 prior <- function(mean, mean_sd, sd, sd_sd) c(mean = mean, mean_sd = mean_sd, sd = sd, sd_sd = sd_sd)
 
+# Informed priors: from the joint model's fit to the interoceptive HRD data of 513 participants
+# (data/hierarchical-interoception/compare_models.Rmd)
 priors <- list(
-  c            = prior(-10, 3, 7, 1),          # bias (> 0: the second must be faster to be called faster)
-  sigma_log    = prior(log(8), 0.2, 0.5, 0.2),    # sensory noise of one tone (log units); probit SD of dT = sqrt(2) sigma
-  lapse_logit  = prior(-4, 0.25, 1, 0.5),
-  sigmam_log   = prior(log(16), 0.2, 0.5, 0.2),     # confidence readout noise (log stimulus units)
-
-  confprec_log = prior(2, 0.25, 0.5, 0.5),          # rating precision (log), half scale (as rung 2a)
-  metab_log    = prior(log(5), 0.2, 0.5, 0.2)     # meta bias (log stimulus units)
+  c            = prior(-8.96, 12.2,  12.2,  4.04),    # bias (> 0: the second must be faster to be called faster)
+  sigma_log    = prior(2.01,  0.422, 0.422, 0.177),   # sensory noise of one tone (log units); probit SD of dT = sqrt(2) sigma
+  lapse_logit  = prior(-4.17, 1.14,  1.14,  0.967),
+  sigmam_log   = prior(3.54,  0.317, 0.317, 0.154),   # confidence readout noise (log stimulus units)
+  confprec_log = prior(1.49,  0.525, 0.525, 0.186),   # rating precision (log), half scale (as rung 2a)
+  metab_log    = prior(2.51,  0.43,  0.43,  0.356)    # meta bias (log stimulus units)
 )
 
 # rating cutpoints: induced Dirichlet on the shares of ratings 0 / (0, 1) / 1 at an expected rating of 0.5

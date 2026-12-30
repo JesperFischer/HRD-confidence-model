@@ -79,7 +79,8 @@ From the hierarchical intro paper we used the between subject variance as the SD
 
 - population mean ~ N(posterior mean of μ, posterior mean of τ), e.g. the threshold's `normal(-8.67, 11.23)`;
 - population SD ~ N+(posterior mean of τ, 10 × posterior SD of τ), e.g. `normal(11.23, 0.37*10)`. τ itself is not
-  scaled, only the posterior SD around it.
+  scaled, only the posterior SD around it. For the lapse we use 5 instead of 10: its τ is already uncertain, and × 10
+  would give a prior as wide as the weakly informative one.
 
 The result is in the `prior(mean, mean_sd, sd, sd_sd)` format of `fit_population.R` and `Simulations/settings.R`, the
 rows of `prior_subject`: population mean ~ N(mean, mean_sd), population SD ~ N+(sd, sd_sd). The rating cutpoints have
@@ -88,7 +89,7 @@ no counterpart in the paper and are left as they are.
 The informed priors are calculated from the group-level posterior of the joint model.
 ```{r posterior}
 parameter_names <- c("c", "sigma_log", "lapse_logit", "sigmam_log", "confprec_log", "metab_log")  # prior_subject order
-sd_inflation    <- 10                                   # multiplies the posterior SD of tau, not tau
+sd_inflation    <- c(10, 10, 5, 10, 10, 10)             # multiplies the posterior SD of tau, not tau; 5 for the lapse
 
 group_draws <- metacog_fit$draws(c(paste0("mu_", parameter_names), paste0("sd_", parameter_names)))
 

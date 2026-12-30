@@ -5,6 +5,9 @@
 # The confidence and rating helpers are copies of the simulations' utility.R (confidence_chosen() without sigma_c;
 # expected_confidence() on the half scale), so the folder runs on its own.
 
+library(tidyverse)
+source(here::here("Simulations", "settings.R"))
+
 
 # draw population and subjects
 
