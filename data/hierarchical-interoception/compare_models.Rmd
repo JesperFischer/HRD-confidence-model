@@ -1,0 +1,180 @@
+---
+title: "Choice-only vs. joint model on the choices, and informed priors for the joint model"
+output:
+  html_document:
+    toc: true
+---
+
+Compares the choice-only model (`Normal_refit_intero.stan`) and the joint choice + confidence model
+(`disc_conf_linear.stan`), both fitted by `fit_population.R` to the same rated interoceptive trials. The fits and their
+trials are loaded from `results/`.
+
+1. How well does each model predict the choices (PSIS-LOO)?
+2. Informed priors for the joint model from its population posterior, as in Courtin, Fischer Ehmsen et al.
+   ([Behav Res Methods 2026](https://link.springer.com/article/10.3758/s13428-026-03137-3)).
+
+With all participants the fits hold ~34,000 pointwise log likelihoods per draw: loading them takes several GB of memory.
+
+```{r setup, message = FALSE}
+knitr::opts_chunk$set(message = FALSE)
+library(tidyverse)
+library(cmdstanr)
+library(posterior)
+library(loo)
+
+# models
+probit_fit  <- readRDS(here::here("results", "fit_probit_intero_ses1_513subj.rds"))
+metacog_fit <- readRDS(here::here("results", "fit_metacog_intero_ses1_513subj.rds"))
+#data
+trials      <- readRDS(here::here("results", "data_intero_ses1_513subj.rds"))
+
+cores <- 4
+```
+
+
+# 1. The choices: choice-only vs. joint model
+
+The two models share the choice part: the same likelihood and the same priors on `c`, `sigma_log` and `lapse_logit`.
+The joint model also fits the ratings, which pull on those parameters too. Does that change how well the choices are
+predicted?
+
+PSIS-LOO on the choices: `loglik` of the choice-only model against `loglik_bin` of the joint model.
+
+```{r loo}
+loo_choice_only <- probit_fit$loo(variables = "loglik", r_eff = TRUE, cores = cores)
+loo_joint       <- metacog_fit$loo(variables = "loglik_bin", r_eff = TRUE, cores = cores)
+
+loo_choice_only
+loo_joint
+```
+
+```{r compare}
+loo_compare(list(choice_only = loo_choice_only, joint = loo_joint))
+```
+
+|elpd_diff| < 4 is seen as negligible and otherwise 2 standard errors above the difference is seen as "signficiant"
+
+`loglik_bin` leaves out a trial's choice but not its rating, and the rating model depends on the choice. This can favour
+the joint model, so be careful with a narrow win for it.
+
+Per participant, the summed elpd difference (above 0: the joint model predicts that participant's choices better):
+
+```{r by-participant, fig.height = 4}
+trials %>%
+  mutate(elpd_diff = loo_joint$pointwise[, "elpd_loo"] - loo_choice_only$pointwise[, "elpd_loo"]) %>%
+  group_by(subj) %>%
+  summarise(elpd_diff = sum(elpd_diff)) %>%
+  ggplot(aes(reorder(factor(subj), elpd_diff), elpd_diff)) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  geom_point(size = 0.5) +
+  labs(x = "participant (sorted)", y = "elpd difference, joint - choice-only") +
+  theme_minimal() +
+  theme(axis.text.x = element_blank(), panel.grid.major.x = element_blank())
+```
+
+
+# 2. Informed priors for the joint model
+
+From the hierarchical intro paper we used the between subject variance as the SD for the group mean and multiplied the SD of the between subject variance by 10.
+
+- population mean ~ N(posterior mean of μ, posterior mean of τ), e.g. the threshold's `normal(-8.67, 11.23)`;
+- population SD ~ N+(posterior mean of τ, 10 × posterior SD of τ), e.g. `normal(11.23, 0.37*10)`. τ itself is not
+  scaled, only the posterior SD around it.
+
+The result is in the `prior(mean, mean_sd, sd, sd_sd)` format of `fit_population.R` and `Simulations/settings.R`, the
+rows of `prior_subject`: population mean ~ N(mean, mean_sd), population SD ~ N+(sd, sd_sd). The rating cutpoints have
+no counterpart in the paper and are left as they are.
+
+The informed priors are calculated from the group-level posterior of the joint model.
+```{r posterior}
+parameter_names <- c("c", "sigma_log", "lapse_logit", "sigmam_log", "confprec_log", "metab_log")  # prior_subject order
+sd_inflation    <- 10                                   # multiplies the posterior SD of tau, not tau
+
+group_draws <- metacog_fit$draws(c(paste0("mu_", parameter_names), paste0("sd_", parameter_names)))
+
+population  <- summarise_draws(group_draws, "mean", "sd", ~ quantile(.x, c(0.025, 0.975)), "rhat", "ess_bulk") %>%
+  separate_wider_regex(variable, c(level = "mu|sd", "_", parameter = ".*"))
+
+knitr::kable(population, digits = 3)
+
+```
+
+```{r informed-priors}
+mu  <- population %>% filter(level == "mu") %>% arrange(match(parameter, parameter_names))
+tau <- population %>% filter(level == "sd") %>% arrange(match(parameter, parameter_names))
+
+informed_priors <- tibble(parameter = parameter_names,
+                          mean      = mu$mean,                   # population mean ~ N(mean, mean_sd)
+                          mean_sd   = tau$mean,
+                          sd        = tau$mean,                  # population SD ~ N+(sd, sd_sd)
+                          sd_sd     = sd_inflation * tau$sd)
+knitr::kable(informed_priors, digits = 3)
+
+write_csv(informed_priors, here::here("results", "informed_priors.csv"))
+```
+
+Sanity check: the informed priors of the three choice parameters next to the paper's interoceptive ones. `c` and
+`lapse_logit` are the same parameters in both. The steepness of the curve is not: the paper estimates the log slope $b$,
+where the width (SD) of the curve is $e^{-b}$; here `sigma_log` is the log noise of one stimulus, where the width is
+$\sqrt{2}\sigma$, because a choice compares two stimuli. Setting the widths equal gives
+`sigma_log` $= -b - \log\sqrt{2}$, used below to convert the paper's values. The between-participant SD stays the same.
+
+The values should be similar but not identical.
+```{r paper}
+paper <- tribble(~parameter,    ~mean,               ~mean_sd, ~sd,   ~sd_sd,
+                 "c",           -8.67,               11.23,    11.23, 0.37 * 10,
+                 "sigma_log",   2.3 - log(sqrt(2)),  0.34,     0.34,  0.02 * 10,
+                 "lapse_logit", -4.32,               1.96,     1.96,  0.19)
+bind_rows(paper = paper, `this fit` = filter(informed_priors, parameter %in% paper$parameter), .id = "source") %>%
+  arrange(match(parameter, parameter_names), source) %>%
+  knitr::kable(digits = 2)
+```
+
+Posterior, informed prior and the weakly informative prior the fit used (`priors_population` in `fit_population.R`), as
+means and 95 % intervals:
+
+```{r intervals, fig.height = 5, fig.width = 10}
+# priors_population of fit_population.R
+weak_priors <- tribble(~parameter,     ~mean, ~mean_sd, ~sd, ~sd_sd,
+                       "c",             0,    25,       0,   25,
+                       "sigma_log",     1,    1.3,      0,   1.3,
+                       "lapse_logit",  -4,    2,        0,   2,
+                       "sigmam_log",    2,    1.5,      0,   1.5,
+                       "confprec_log",  2,    1.5,      0,   1.5,
+                       "metab_log",     1,    1.5,      0,   1.5)
+
+priors <- bind_rows(`informed prior` = informed_priors, `weakly informative prior` = weak_priors, .id = "source")
+
+# population mean ~ N(mean, mean_sd)
+mean_intervals <- priors %>%
+  transmute(source, parameter, level = "population mean", mid = mean,
+            lo = qnorm(0.025, mean, mean_sd),
+            hi = qnorm(0.975, mean, mean_sd))
+
+# population SD ~ N+(sd, sd_sd): below_0 is the part of the normal that the truncation at 0 cuts off
+sd_intervals <- priors %>%
+  mutate(below_0 = pnorm(0, sd, sd_sd)) %>%
+  transmute(source, parameter, level = "population SD", mid = sd,
+            lo = qnorm(below_0 + 0.025 * (1 - below_0), sd, sd_sd),
+            hi = qnorm(below_0 + 0.975 * (1 - below_0), sd, sd_sd))
+
+posterior_intervals <- population %>%
+  transmute(source = "posterior", parameter,
+            level = if_else(level == "mu", "population mean", "population SD"),
+            mid = mean, lo = `2.5%`, hi = `97.5%`)
+
+intervals <- bind_rows(posterior_intervals, mean_intervals, sd_intervals) %>%
+  mutate(parameter = factor(parameter, parameter_names),
+         source    = factor(source, c("weakly informative prior", "informed prior", "posterior")))
+
+ggplot(intervals, aes(mid, source, xmin = lo, xmax = hi, colour = source)) +
+  geom_pointrange(size = 0.2, show.legend = FALSE) +
+  facet_wrap(~ parameter + level, scales = "free_x", ncol = 4, labeller = label_wrap_gen(multi_line = FALSE)) +
+  scale_colour_manual(values = c(posterior = "black", `informed prior` = "#56b4e9",
+                                 `weakly informative prior` = "grey60")) +
+  labs(x = NULL, y = NULL) +
+  theme_minimal()
+```
+
+To see what the informed priors imply for choices and ratings, set them in `Simulations/check_priors.R`
+(e.g. `priors$c <- prior(...)`) and run it.
